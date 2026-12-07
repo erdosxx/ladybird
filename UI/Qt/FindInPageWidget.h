@@ -37,6 +37,9 @@ public:
     void find_next();
     void reposition();
     void focus_search_field();
+    // Vimium C's n and N: the next or previous match of the last query, also once the bar is closed (which ends the
+    // search, so it starts over). Returns false when there was no query.
+    bool repeat_search(bool backwards);
 
     virtual ~FindInPageWidget() override;
 

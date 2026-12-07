@@ -183,6 +183,8 @@ public:
     // The host of the page that has the pointer locked, empty for an opaque origin, while the view keeps it locked.
     Optional<QString> const& pointer_lock_host() const { return m_pointer_lock_host; }
     bool pointer_is_locked() const { return m_pointer_lock_host.has_value(); }
+    // A key press that the page left unhandled, before the window's shortcuts see it. Returns whether it was used.
+    Function<bool(QKeyEvent const&)> on_unhandled_key_press;
 
     enum class PaletteMode {
         Default,

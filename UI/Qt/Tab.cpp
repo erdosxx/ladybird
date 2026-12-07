@@ -362,7 +362,22 @@ void Tab::initialize(Optional<u64> hub_view_id)
         m_suppress_javascript_dialogs_until_navigation = false;
     };
 
+    view().on_user_script_command = [this](String const& command, String const& argument) {
+        if (command == "ready"sv) {
+            m_user_script_handles_keys = true;
+            return;
+        }
+        m_window->run_user_script_command(*this, command, argument);
+    };
+
+    view().on_unhandled_key_press = [this](QKeyEvent const& event) {
+        if (m_user_script_handles_keys)
+            return false;
+        return m_window->handle_unhandled_key_press(*this, event);
+    };
+
     view().on_top_level_navigation_commit = [this] {
+        m_user_script_handles_keys = false;
         m_is_waiting_for_response = false;
         m_suppress_javascript_dialogs_until_navigation = false;
         m_javascript_dialogs_shown_by_document = 0;
@@ -1809,6 +1824,13 @@ FindInPageWidget& Tab::ensure_find_in_page()
         m_find_in_page->setVisible(false);
     }
     return *m_find_in_page;
+}
+
+bool Tab::repeat_find_in_page(bool backwards)
+{
+    if (!m_find_in_page)
+        return false;
+    return m_find_in_page->repeat_search(backwards);
 }
 
 void Tab::show_find_in_page()

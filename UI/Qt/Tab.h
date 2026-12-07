@@ -127,6 +127,8 @@ public:
     void open_file();
 
     void show_find_in_page();
+    // Vimium C's n and N (see FindInPageWidget::repeat_search).
+    bool repeat_find_in_page(bool backwards);
     void find_previous();
     void find_next();
 
@@ -290,6 +292,9 @@ private:
     QPointer<PasskeyPopover> m_passkey_popover;
 
     bool m_suppress_javascript_dialogs_until_navigation { false };
+    // Whether a user script of the current document handles keys (it said "ready"), so that the keys it leaves to
+    // the page are not taken for browser commands.
+    bool m_user_script_handles_keys { false };
     // The dialogs the current document has shown, and whether the user stopped it from showing more.
     u64 m_javascript_dialogs_shown_by_document { 0 };
     bool m_javascript_dialogs_blocked_for_document { false };

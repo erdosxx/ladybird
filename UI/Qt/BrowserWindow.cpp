@@ -1277,6 +1277,7 @@ void BrowserWindow::set_current_tab(Tab* tab)
         m_current_tab->view().set_current_tab_of_window(false);
     }
 
+    m_previous_tab = m_current_tab;
     m_current_tab = tab;
     m_background_tabs_from_current_tab.clear();
 
