@@ -216,6 +216,21 @@ void FindInPageWidget::update_chrome_style()
     m_is_updating_chrome_style = false;
 }
 
+bool FindInPageWidget::repeat_search(bool backwards)
+{
+    if (m_find_text->text().isEmpty())
+        return false;
+    if (!isVisible()) {
+        find_text_changed();
+        return true;
+    }
+    if (backwards)
+        m_content_view->find_in_page_previous_match();
+    else
+        m_content_view->find_in_page_next_match();
+    return true;
+}
+
 void FindInPageWidget::find_text_changed()
 {
     auto query = utf16_string_from_qstring(m_find_text->text());

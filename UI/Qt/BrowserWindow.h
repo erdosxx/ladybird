@@ -34,6 +34,7 @@
 
 class QShortcut;
 class QIcon;
+class QKeyEvent;
 class QPropertyAnimation;
 class QTimer;
 class QToolButton;
@@ -238,6 +239,10 @@ public:
     // Opens a window's restored tabs, keeping the session rows the store re-adopted for them.
     void restore_tabs(Vector<RestoredSessionTab> const&, i64 active_tab_index);
     Tab* current_tab() const { return m_current_tab; }
+
+    // Keyboard navigation in the manner of Vimium C (VimCommands.cpp).
+    bool run_user_script_command(Tab&, StringView command, StringView argument);
+    bool handle_unhandled_key_press(Tab&, QKeyEvent const&);
 
     enum class PageCardSlot : u8 {
         RestoreSession,
@@ -449,6 +454,8 @@ private:
     };
     Optional<SidebarLayout> m_sidebar_layout;
     bool m_sidebar_expanded { true };
+    // The tab that was selected before the current one, for Vimium C's visitPreviousTab.
+    QPointer<Tab> m_previous_tab;
     Array<QPointer<PageCard>, 2> m_page_cards;
     QPointer<WebContentView> m_page_cards_view;
     Vector<QPointer<Tab>> m_background_tabs_from_current_tab;
