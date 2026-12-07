@@ -207,6 +207,7 @@ private:
     virtual void view_did_present_frame_in_remote_layer(u64 view_id, Gfx::IntSize size, double device_pixel_ratio) override;
     virtual void view_did_take_frame_snapshot(u64 view_id, u64 request_id, Optional<Gfx::ShareableBitmap> snapshot) override;
     virtual void view_finish_handling_key_event(u64 view_id, u64 input_id, Web::KeyEvent event) override;
+    virtual void view_user_script_command(u64 view_id, String command, String argument) override;
     virtual void view_finish_handling_mouse_event(u64 view_id, u64 input_id, Web::MouseEvent event, Web::EventResult result) override;
     virtual void view_finish_handling_drag_event(u64 view_id, u64 input_id, Web::DragEvent event) override;
     virtual void view_release_input(u64 view_id, u64 input_id) override;
