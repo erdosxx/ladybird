@@ -75,6 +75,7 @@ add_library(ladybird_impl STATIC
     TabBar.cpp
     Theme.cpp
     VersionPage.cpp
+    VimCommands.cpp
     WaylandPointerLock.cpp
     WebCompatReportReview.cpp
     WebContentView.cpp
