@@ -84,6 +84,11 @@ unsafe extern "C" {
         in_promise: bool,
     );
     fn web_html_devtools_console_send_group_end(document: *mut c_void);
+    fn web_html_devtools_console_send_user_script_message(
+        document: *mut c_void,
+        marker: Span<'_, u8>,
+        payload: Span<'_, u8>,
+    );
     fn web_html_devtools_console_element_summary(
         element: *mut c_void,
         context: *mut c_void,
@@ -273,6 +278,24 @@ pub(crate) fn serialize_console_value(vm: &Vm, value: Value) -> Json {
     Json::String(console_text(vm, value))
 }
 
+/// Must match the marker prefix that Services/Hub/View.cpp gives the user scripts.
+const USER_SCRIPT_MESSAGE_MARKER_PREFIX: &str = "\u{1}ladybird-user-script\u{1}";
+
+/// The marker and the payload of a user script's console.debug(marker, payload), if that is what the arguments are.
+fn user_script_message(values: &[Value]) -> Option<(String, String)> {
+    let [marker, payload] = values else {
+        return None;
+    };
+    if !marker.is_string() || !payload.is_string() {
+        return None;
+    }
+    let marker = utf8_of(Utf16View::of_string(&marker.as_string().utf16_string()));
+    if !marker.starts_with(USER_SCRIPT_MESSAGE_MARKER_PREFIX) {
+        return None;
+    }
+    Some((marker, utf8_of(Utf16View::of_string(&payload.as_string().utf16_string()))))
+}
+
 // 2.3. Printer(logLevel, args[, options]), https://console.spec.whatwg.org/#printer
 fn printer<'vm>(
     client: &ConsoleClient,
@@ -281,6 +304,24 @@ fn printer<'vm>(
     arguments: ConsolePrinterArguments<'vm>,
 ) -> ThrowCompletionOr<Value> {
     let devtools_console = devtools_console_of_client(client);
+
+    // A user script talks to the browser through console.debug(marker, payload). That goes to the Hub, which knows the
+    // marker; it is neither printed nor kept for DevTools.
+    if log_level == ConsoleLogLevel::Debug
+        && let Some(devtools_console) = devtools_console.as_ref()
+        && let ConsolePrinterArguments::Values(values) = &arguments
+        && let Some((marker, payload)) = user_script_message(&values.values())
+    {
+        // SAFETY: The document is live, and the strings are lent for the call.
+        unsafe {
+            web_html_devtools_console_send_user_script_message(
+                devtools_console.document.as_ptr(),
+                Span::new(marker.as_bytes()),
+                Span::new(payload.as_bytes()),
+            );
+        }
+        return Ok(Value::UNDEFINED);
+    }
 
     let argument_values = match arguments {
         ConsolePrinterArguments::Trace(trace) => {
