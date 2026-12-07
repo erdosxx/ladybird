@@ -3714,6 +3714,11 @@ void WebContentView::finish_handling_key_event(Web::KeyEvent const& key_event)
     auto& browser_data = as<KeyData>(*key_event.browser_data);
     auto& event = *browser_data.event;
 
+    if (key_event.type == Web::KeyEvent::Type::KeyDown && on_unhandled_key_press && on_unhandled_key_press(event)) {
+        event.accept();
+        return;
+    }
+
     switch (key_event.type) {
     case Web::KeyEvent::Type::KeyDown:
         if (browser_data.find_bar_session_id.has_value() && hasFocus()) {

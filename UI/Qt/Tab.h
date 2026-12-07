@@ -125,6 +125,8 @@ public:
     void open_file();
 
     void show_find_in_page();
+    // Vimium C's n and N (see FindInPageWidget::repeat_search).
+    bool repeat_find_in_page(bool backwards);
     void find_previous();
     void find_next();
 
@@ -310,6 +312,11 @@ private:
 
     Function<void(Tab&, CloseDecision)> m_on_close_decision;
     u64 m_close_generation { 0 };
+
+    // Whether a user script of the current document handles keys (it said "ready"), so that the keys it leaves to
+    // the page are not taken for browser commands.
+    bool m_user_script_handles_keys { false };
+
     bool m_window_is_closing { false };
     bool m_is_pinned { false };
 
