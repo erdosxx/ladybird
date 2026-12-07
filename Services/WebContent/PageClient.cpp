@@ -3135,6 +3135,11 @@ void PageClient::did_output_js_console_message(WebView::ConsoleOutput const& con
     client().async_did_output_js_console_message(m_id, console_output);
 }
 
+void PageClient::did_send_user_script_message(String marker, String payload)
+{
+    client().async_did_send_user_script_message(m_id, move(marker), move(payload));
+}
+
 Vector<Web::CSS::StyleSheetIdentifier> PageClient::list_style_sheets() const
 {
     Vector<Web::CSS::StyleSheetIdentifier> results;
