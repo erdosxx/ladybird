@@ -138,6 +138,7 @@ public:
     virtual void did_execute_js_console_input(WebView::DebuggerValue const&) override;
     ErrorOr<WebView::DebuggerObjectProperties> console_object_properties(u64 object_id);
     void run_javascript(StringView js_source);
+    void set_user_script(String js_source) { m_user_script = move(js_source); }
     virtual void did_output_js_console_message(WebView::ConsoleOutput const&) override;
 
     Vector<Web::CSS::StyleSheetIdentifier> list_style_sheets() const;
@@ -557,6 +558,8 @@ private:
     // The latest output of the document that the tab shows and of its iframes, which a DevTools client gets once it
     // asks, so it sees what the page output before.
     WebView::ConsoleOutputBuffer m_console_output_buffer;
+    // Run in each document that becomes the active document of the top-level traversable.
+    String m_user_script;
 };
 
 }

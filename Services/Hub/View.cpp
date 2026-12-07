@@ -6,6 +6,7 @@
 
 #include <Hub/Application.h>
 #include <Hub/ConnectionFromUI.h>
+#include <Hub/UserScripts.h>
 #include <Hub/View.h>
 #include <LibWebView/PageTranslation.h>
 
@@ -862,6 +863,12 @@ void View::prepare_page_for_navigable(WebView::WebContentPage& page)
     ViewImplementation::prepare_page_for_navigable(page);
 
     update_compositor_display_metadata(page);
+
+    // Only tabs run user scripts; a Picture-in-Picture window shows nothing to act on.
+    if (m_is_tab) {
+        if (auto user_script = load_user_scripts(user_script_prelude()); !user_script.is_empty())
+            page.async_set_user_script(move(user_script));
+    }
 }
 
 void View::update_zoom()

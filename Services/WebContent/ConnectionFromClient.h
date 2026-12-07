@@ -305,6 +305,7 @@ private:
 
     virtual void js_console_input(Web::PageId page_id, String) override;
     virtual void run_javascript(Web::PageId page_id, String) override;
+    virtual void set_user_script(Web::PageId page_id, String) override;
 
     virtual void did_open_dialog_in_another_process(Web::PageId page_id, Web::Page::PendingDialog dialog, Utf16String message) override;
     virtual void alert_closed(Web::PageId page_id) override;

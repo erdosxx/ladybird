@@ -1174,6 +1174,21 @@ void PageClient::page_did_change_active_document_in_top_level_browsing_context(W
 
     if (Web::HTML::attach_devtools_console(document))
         m_top_level_console_document = document;
+
+    // The user script runs in a task, once the document's settings object is ready to run scripts (which the document
+    // becoming active sets right after telling us). That is before the parser runs the document's own scripts, like a
+    // user script at document-start in other browsers.
+    if (!m_user_script.is_empty() && !document.is_decoded_svg()) {
+        Web::HTML::queue_global_task(Web::HTML::Task::Source::DOMManipulation, Web::HTML::relevant_settings_object(document),
+            GC::create_function(document.heap(), GC::captures(GC::Ref { document }, String { m_user_script }), [](auto& document, auto& source) {
+                if (!document->is_active() || !document->navigable() || !document->navigable()->is_top_level_traversable())
+                    return;
+                auto& settings = document->relevant_settings_object();
+                auto script = Web::HTML::ClassicScript::create("(user script)", Utf16String::from_utf8(source), settings, settings.api_base_url());
+                if (!script->run())
+                    dbgln("User script threw an exception in {}", document->url());
+            }));
+    }
 }
 
 void PageClient::page_did_change_active_document_in_child_navigable(Web::DOM::Document& document)

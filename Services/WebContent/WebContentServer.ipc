@@ -211,6 +211,8 @@ endpoint WebContentServer routed by Web::PageId page_id
     js_console_input(Web::PageId page_id, String js_source) =|
     complete_js_console_input(Web::PageId page_id, u64 request_id, String input) =|
     run_javascript(Web::PageId page_id, String js_source) =|
+    // A script of the user, run in every top-level document of the page once the document is active.
+    set_user_script(Web::PageId page_id, String js_source) =|
 
     list_style_sheets(Web::PageId page_id) =|
     request_style_sheet_source(Web::PageId page_id, Web::CSS::StyleSheetIdentifier identifier) =|

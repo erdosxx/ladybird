@@ -85,6 +85,9 @@ private:
 
     void forward_callbacks_to_ui(bool is_tab);
 
+    // What precedes the user scripts, in the same function: the bindings the scripts may use.
+    String user_script_prelude() const { return {}; }
+
     Core::AnonymousBuffer m_system_theme;
     Optional<ScreenRects> m_screen_rects;
     Web::DevicePixelSize m_viewport_size;

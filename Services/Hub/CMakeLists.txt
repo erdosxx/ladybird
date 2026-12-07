@@ -16,6 +16,7 @@ set(SOURCES
     Application.cpp
     ConnectionFromUI.cpp
     Proxies.cpp
+    UserScripts.cpp
     View.cpp
 )
 
