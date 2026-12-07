@@ -22,6 +22,7 @@ set(SOURCES
     ConnectionFromUI.cpp
     Operations.cpp
     Proxies.cpp
+    UserScripts.cpp
     View.cpp
     main.cpp
 )
