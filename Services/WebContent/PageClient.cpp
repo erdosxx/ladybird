@@ -3015,6 +3015,11 @@ void PageClient::did_output_js_console_message(WebView::ConsoleOutput const& con
     client().async_did_output_js_console_message(m_id, console_output);
 }
 
+void PageClient::did_send_user_script_message(String marker, String payload)
+{
+    client().async_did_send_user_script_message(m_id, move(marker), move(payload));
+}
+
 static void gather_style_sheets(Vector<Web::CSS::StyleSheetIdentifier>& results, Web::CSS::StyleSheetState& sheet)
 {
     if (auto identifier = Web::CSS::style_sheet_identifier_for(sheet); identifier.has_value())

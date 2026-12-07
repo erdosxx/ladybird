@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/Array.h>
+#include <AK/Random.h>
 #include <Hub/Application.h>
 #include <Hub/ConnectionFromUI.h>
 #include <Hub/UserScripts.h>
@@ -109,6 +111,16 @@ View::View(InitialState initial_state)
     set_scales_frames_to_fit(initial_state.scales_frames_to_fit);
     m_backing_stores = make<BackingStoresInUI>(*this);
     forward_callbacks_to_ui(initial_state.is_tab);
+
+    Array<u8, 16> nonce_bytes;
+    fill_with_random(nonce_bytes.span());
+    StringBuilder nonce;
+    for (auto byte : nonce_bytes)
+        nonce.appendff("{:02x}", byte);
+    m_user_script_nonce = nonce.to_string_without_validation();
+    on_user_script_message = [this](String const& marker, String const& payload) {
+        did_receive_user_script_message(marker, payload);
+    };
 
     if (initial_state.owner_view_id.has_value()) {
         if (auto owner_view = find_view_by_id(*initial_state.owner_view_id); owner_view.has_value())
@@ -869,6 +881,48 @@ void View::prepare_page_for_navigable(WebView::WebContentPage& page)
         if (auto user_script = load_user_scripts(user_script_prelude()); !user_script.is_empty())
             page.async_set_user_script(move(user_script));
     }
+}
+
+// Must match the marker prefix that WebContent's console looks for (LibWeb/Bindings/Rust/src/html/devtools_console.rs).
+static constexpr auto USER_SCRIPT_MESSAGE_MARKER_PREFIX = "\x01ladybird-user-script\x01"sv;
+
+String View::user_script_prelude() const
+{
+    // NB: Everything the bridge calls is taken here, before the page's scripts could replace it.
+    return MUST(String::formatted(R"~~~(const ladybird = (() => {{
+    const marker = "\u0001ladybird-user-script\u0001{}";
+    const consoleObject = console;
+    const debug = console.debug;
+    const apply = Reflect.apply;
+    const toString = String;
+    return Object.freeze({{
+        send(command, argument) {{
+            const payload = toString(command) + "\u0001" + (argument === undefined || argument === null ? "" : toString(argument));
+            apply(debug, consoleObject, [marker, payload]);
+        }},
+    }});
+}})();
+)~~~",
+        m_user_script_nonce));
+}
+
+void View::did_receive_user_script_message(String const& marker, String const& payload)
+{
+    auto marker_view = marker.bytes_as_string_view();
+    if (!marker_view.starts_with(USER_SCRIPT_MESSAGE_MARKER_PREFIX) || marker_view.substring_view(USER_SCRIPT_MESSAGE_MARKER_PREFIX.length()) != m_user_script_nonce) {
+        dbgln("Ignoring a user script message without the view's marker");
+        return;
+    }
+
+    auto payload_view = payload.bytes_as_string_view();
+    auto separator = payload_view.find('\x01');
+    if (!separator.has_value())
+        return;
+    auto command = MUST(String::from_utf8(payload_view.substring_view(0, *separator)));
+    auto argument = MUST(String::from_utf8(payload_view.substring_view(*separator + 1)));
+
+    if (auto* ui = ConnectionFromUI::the())
+        ui->async_view_user_script_command(view_id(), move(command), move(argument));
 }
 
 void View::update_zoom()

@@ -140,6 +140,7 @@ public:
     void run_javascript(StringView js_source);
     void set_user_script(String js_source) { m_user_script = move(js_source); }
     virtual void did_output_js_console_message(WebView::ConsoleOutput const&) override;
+    virtual void did_send_user_script_message(String marker, String payload) override;
 
     Vector<Web::CSS::StyleSheetIdentifier> list_style_sheets() const;
     Vector<Web::HTML::ScriptRegistry::Description> list_devtools_sources() const;

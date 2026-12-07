@@ -899,6 +899,9 @@ public:
     virtual bool devtools_takes_console_messages() const { return false; }
     virtual bool devtools_takes_console_errors() const { return false; }
     virtual void did_output_js_console_message(WebView::ConsoleOutput const&) { }
+    // A user script's message to the browser, which it logs as console.debug(marker, payload) (see
+    // HTML/Scripting/DevToolsConsole.cpp). It is neither printed nor kept for DevTools.
+    virtual void did_send_user_script_message(String, String) { }
     virtual void did_execute_js_console_input(WebView::DebuggerValue const&) { }
 
     virtual void request_navigation_start(HTML::LocalNavigable&, NavigationTarget, URL::URL const& url, Utf16String navigation_id, Optional<HTML::NavigationStartRequest>);

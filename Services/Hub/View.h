@@ -86,7 +86,13 @@ private:
     void forward_callbacks_to_ui(bool is_tab);
 
     // What precedes the user scripts, in the same function: the bindings the scripts may use.
-    String user_script_prelude() const { return {}; }
+    String user_script_prelude() const;
+    void did_receive_user_script_message(String const& marker, String const& payload);
+
+    // A user script tells the browser what to do through `ladybird.send(command, argument)`. Its messages carry this
+    // marker, a secret of the view, so that the page's own scripts cannot pass for it: The prelude takes hold of what
+    // it calls before any of the page's scripts run.
+    String m_user_script_nonce;
 
     Core::AnonymousBuffer m_system_theme;
     Optional<ScreenRects> m_screen_rects;

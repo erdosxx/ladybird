@@ -189,6 +189,7 @@ private:
     virtual void view_did_hold_synchronized_resize_frame(u64, u64) override { }
     virtual void view_did_commit_synchronized_resize(u64, u64) override { }
     virtual void view_finish_handling_key_event(u64 view_id, u64 input_id, Web::KeyEvent event) override;
+    virtual void view_user_script_command(u64 view_id, String command, String argument) override;
     virtual void view_finish_handling_mouse_event(u64 view_id, u64 input_id, Web::MouseEvent event, Web::EventResult result) override;
     virtual void view_finish_handling_drag_event(u64 view_id, u64 input_id, Web::DragEvent event) override;
     virtual void view_release_input(u64 view_id, u64 input_id) override;

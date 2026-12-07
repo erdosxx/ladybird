@@ -954,6 +954,12 @@ void HubConnection::view_state_changed(u64 view_id, Hub::ViewState state)
     }
 }
 
+void HubConnection::view_user_script_command(u64 view_id, String command, String argument)
+{
+    if (auto* view = RemoteView::find(view_id); view && view->on_user_script_command)
+        view->on_user_script_command(command, argument);
+}
+
 void HubConnection::view_load_start(u64 view_id)
 {
     if (auto* view = RemoteView::find(view_id); view && view->on_load_start)

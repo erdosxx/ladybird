@@ -1418,6 +1418,15 @@ void WebContentPage::did_output_js_console_message(ConsoleOutput console_output)
     }
 }
 
+void WebContentPage::did_send_user_script_message(String marker, String payload)
+{
+    // Only the page that the tab shows speaks for it.
+    if (displays_tab()) {
+        if (view().on_user_script_message)
+            view().on_user_script_message(marker, payload);
+    }
+}
+
 void WebContentPage::did_block_resource(URL::URL url, String kind)
 {
     view().did_block_resource({}, url, kind);

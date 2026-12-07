@@ -170,6 +170,7 @@ void web_html_devtools_console_send_log(DOM::Document&, u8 level, ConsoleMessage
 void web_html_devtools_console_send_trace(DOM::Document&, ReadonlyBytes label, DevToolsConsoleStackFrame const* frames, size_t frame_count);
 void web_html_devtools_console_send_error(DOM::Document&, ReadonlyBytes name, ReadonlyBytes message, DevToolsConsoleStackFrame const* frames, size_t frame_count, bool in_promise);
 void web_html_devtools_console_send_group_end(DOM::Document&);
+void web_html_devtools_console_send_user_script_message(DOM::Document&, ReadonlyBytes marker, ReadonlyBytes payload);
 void web_html_devtools_console_element_summary(DOM::Element&, void* context, void (*on_text)(void*, ReadonlyBytes));
 DOM::Node* web_html_devtools_console_inspected_node(DOM::Document&);
 void web_html_devtools_console_node_list_items(GC::Cell& node_list, void* context, void (*append)(void*, DOM::Node*));
@@ -235,6 +236,13 @@ void web_html_devtools_console_send_error(DOM::Document& document, ReadonlyBytes
 void web_html_devtools_console_send_group_end(DOM::Document& document)
 {
     send_console_output(document, { .timestamp = UnixDateTime::now(), .output = WebView::ConsoleGroupEnd {} });
+}
+
+// NB: A user script talks to the browser through console.debug(marker, payload), which the Rust printer hands over here
+//     instead of printing it. The Hub checks the marker, a secret of the view.
+void web_html_devtools_console_send_user_script_message(DOM::Document& document, ReadonlyBytes marker, ReadonlyBytes payload)
+{
+    document.page().client().did_send_user_script_message(String::from_utf8_without_validation(marker), String::from_utf8_without_validation(payload));
 }
 
 // NB: The text that a console shows for an element, such as <div id="main">.

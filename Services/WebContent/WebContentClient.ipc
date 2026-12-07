@@ -354,6 +354,8 @@ endpoint WebContentClient routed by Web::PageId page_id
     did_execute_js_console_input(Web::PageId page_id, WebView::DebuggerValue result) =|
     did_complete_js_console_input(Web::PageId page_id, u64 request_id, Optional<Vector<String>> matches, String match_prop) =|
     did_output_js_console_message(Web::PageId page_id, WebView::ConsoleOutput console_output) =|
+    // A user script's message to the browser (see Hub/UserScripts.h). The Hub checks the marker.
+    did_send_user_script_message(Web::PageId page_id, String marker, String payload) =|
 
     did_block_resource(Web::PageId page_id, URL::URL url, String kind) =|
     did_start_network_request(Web::PageId page_id, u64 request_id, URL::URL url, ByteString method, Vector<HTTP::Header> request_headers, ByteBuffer request_body, Optional<String> initiator_type, String referrer_policy, bool is_navigation_request, Web::Fetch::Infrastructure::RequestPriority priority) =|
