@@ -196,9 +196,21 @@ static void add_copy_link_to_highlight_action(QMenu& menu, RemoteView& view, Con
 // still has the element the user clicked on.
 static void add_inspect_element_action(QMenu& menu, u64 view_id, ContextMenuRequest const& request)
 {
-    if (!request.can_inspect_element)
+    // "Block Element…" starts the element picker, a user script, on the element the menu was opened on. A filter it
+    // creates is for the page's host, so only web pages get it.
+    auto const* view = RemoteView::find(view_id);
+    auto can_block_element = view && view->url().scheme().is_one_of("http"sv, "https"sv);
+
+    if (!request.can_inspect_element && !can_block_element)
         return;
     menu.addSeparator();
+    if (can_block_element) {
+        add_menu_action(menu, "Block Element…"sv, [view_id]() {
+            HubConnection::the().async_view_pick_context_menu_element(view_id);
+        });
+    }
+    if (!request.can_inspect_element)
+        return;
     add_menu_action(menu, "Inspect Element"sv, [view_id]() {
         HubConnection::the().async_view_inspect_context_menu_element(view_id);
     });
