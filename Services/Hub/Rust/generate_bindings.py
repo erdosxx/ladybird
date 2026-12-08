@@ -130,6 +130,7 @@ CUSTOM_VIEW_CALLS = {
     "check_single_word_search",
     "load_held_navigation",
     "decline_discard",
+    "pick_context_menu_element",
     "translate_to",
     "show_original",
     "download_translation_languages",

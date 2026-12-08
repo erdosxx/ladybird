@@ -180,6 +180,9 @@ pub enum SettingsChange {
     RemoveContentBlockerList {
         identifier: FfiBytes,
     },
+    CustomContentBlockerFilters {
+        filters: FfiBytes,
+    },
     LastOpenDirectory {
         directory: FfiBytes,
         is_private: bool,
@@ -422,6 +425,9 @@ pub unsafe extern "C" fn webview_settings_change(settings: &mut Settings, change
         }
         SettingsChange::RemoveContentBlockerList { identifier } => {
             settings.remove_content_blocker_list(&text(identifier))
+        }
+        SettingsChange::CustomContentBlockerFilters { filters } => {
+            settings.change(|values| values.custom_content_blocker_filters = text(filters))
         }
         SettingsChange::LastOpenDirectory { directory, is_private } => {
             settings.set_last_open_directory(text(directory), is_private)
