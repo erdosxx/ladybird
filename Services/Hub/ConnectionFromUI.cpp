@@ -1277,6 +1277,13 @@ void ConnectionFromUI::view_inspect_context_menu_element(u64 view_id)
         view->inspect_context_menu_element();
 }
 
+// "Block Element…": The element picker is a user script, which remembers the element the menu was opened on.
+void ConnectionFromUI::view_pick_context_menu_element(u64 view_id)
+{
+    if (auto* view = find_view(view_id))
+        view->send_user_script_command("pick-element"sv);
+}
+
 void ConnectionFromUI::view_replace_context_menu_misspelling(u64 view_id, Utf16String replacement)
 {
     if (auto* view = find_view(view_id))

@@ -54,6 +54,9 @@ public:
     void set_wants_frame_notifications(bool wants_frame_notifications) { m_wants_frame_notifications = wants_frame_notifications; }
     void did_install_backing_stores_in_ui();
 
+    // Runs the handler a user script registered with `ladybird.on(command, handler)`, if any.
+    void send_user_script_command(StringView command, StringView argument = {});
+
     using ViewImplementation::rect_fitting_frame;
     using ViewImplementation::set_page_background_color_to_system_canvas;
 
@@ -88,11 +91,14 @@ private:
     // What precedes the user scripts, in the same function: the bindings the scripts may use.
     String user_script_prelude() const;
     void did_receive_user_script_message(String const& marker, String const& payload);
+    void add_cosmetic_filter_from_user_script(StringView filter);
 
     // A user script tells the browser what to do through `ladybird.send(command, argument)`. Its messages carry this
     // marker, a secret of the view, so that the page's own scripts cannot pass for it: The prelude takes hold of what
     // it calls before any of the page's scripts run.
     String m_user_script_nonce;
+    // The type of the events by which the browser passes commands to the user scripts (`ladybird.on(command, handler)`).
+    String m_user_script_event_nonce;
 
     Core::AnonymousBuffer m_system_theme;
     Optional<ScreenRects> m_screen_rects;

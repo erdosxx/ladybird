@@ -5,6 +5,7 @@
  */
 
 #include <AK/Array.h>
+#include <AK/JsonValue.h>
 #include <AK/Random.h>
 #include <Hub/Application.h>
 #include <Hub/ConnectionFromUI.h>
@@ -118,6 +119,11 @@ View::View(InitialState initial_state)
     for (auto byte : nonce_bytes)
         nonce.appendff("{:02x}", byte);
     m_user_script_nonce = nonce.to_string_without_validation();
+    fill_with_random(nonce_bytes.span());
+    StringBuilder event_nonce;
+    for (auto byte : nonce_bytes)
+        event_nonce.appendff("{:02x}", byte);
+    m_user_script_event_nonce = event_nonce.to_string_without_validation();
     on_user_script_message = [this](String const& marker, String const& payload) {
         did_receive_user_script_message(marker, payload);
     };
@@ -888,22 +894,105 @@ static constexpr auto USER_SCRIPT_MESSAGE_MARKER_PREFIX = "\x01ladybird-user-scr
 
 String View::user_script_prelude() const
 {
-    // NB: Everything the bridge calls is taken here, before the page's scripts could replace it.
+    // NB: Everything the bridge calls is taken here, before the page's scripts could replace it. The browser speaks to
+    //     the user scripts through events of a type named with a second secret, which only lets a page that learns it
+    //     run the scripts' own handlers on itself, never send anything to the browser.
     return MUST(String::formatted(R"~~~(const ladybird = (() => {{
     const marker = "\u0001ladybird-user-script\u0001{}";
     const consoleObject = console;
     const debug = console.debug;
     const apply = Reflect.apply;
     const toString = String;
+    const indexOf = String.prototype.indexOf;
+    const slice = String.prototype.slice;
+    const getDetail = Object.getOwnPropertyDescriptor(CustomEvent.prototype, "detail").get;
+    const handlers = Object.create(null);
+    apply(EventTarget.prototype.addEventListener, window, ["\u0001ladybird-user-script\u0001{}", (event) => {{
+        const detail = toString(apply(getDetail, event, []));
+        const separator = apply(indexOf, detail, ["\u0001"]);
+        if (separator < 0)
+            return;
+        const handler = handlers[apply(slice, detail, [0, separator])];
+        if (typeof handler === "function")
+            handler(apply(slice, detail, [separator + 1]));
+    }}, true]);
     return Object.freeze({{
         send(command, argument) {{
             const payload = toString(command) + "\u0001" + (argument === undefined || argument === null ? "" : toString(argument));
             apply(debug, consoleObject, [marker, payload]);
         }},
+        on(command, handler) {{
+            handlers[toString(command)] = handler;
+        }},
     }});
 }})();
 )~~~",
-        m_user_script_nonce));
+        m_user_script_nonce, m_user_script_event_nonce));
+}
+
+void View::send_user_script_command(StringView command, StringView argument)
+{
+    if (!m_is_tab)
+        return;
+    auto event_type = MUST(String::formatted("\x01ladybird-user-script\x01{}", m_user_script_event_nonce));
+    auto detail = MUST(String::formatted("{}\x01{}", command, argument));
+    run_javascript(MUST(String::formatted("dispatchEvent(new CustomEvent({}, {{ detail: {} }}));",
+        JsonValue { event_type }.serialized(), JsonValue { detail }.serialized())));
+}
+
+// A user script adds a cosmetic filter, `host##selector`, to the user's own filters, the custom filters of the content
+// blocker settings, from where it hides what it selects on every page of the host. It may name only the page's own host
+// or a parent domain of it, and a plain selector: Neither scriptlets (`##+js(...)`) nor several lines.
+void View::add_cosmetic_filter_from_user_script(StringView filter)
+{
+    auto reject = [&](StringView reason) {
+        dbgln("Not adding the cosmetic filter '{}': {}", filter, reason);
+    };
+
+    filter = filter.trim_whitespace();
+    if (filter.is_empty() || filter.length() > 4096 || filter.contains('\n') || filter.contains('\r'))
+        return reject("not a single line"sv);
+
+    auto separator = filter.find("##"sv);
+    if (!separator.has_value() || *separator == 0)
+        return reject("no host##selector"sv);
+    auto host = filter.substring_view(0, *separator);
+    auto selector = filter.substring_view(*separator + 2).trim_whitespace();
+    if (selector.is_empty() || selector.starts_with('+') || selector.starts_with('^'))
+        return reject("not a plain selector"sv);
+    for (auto c : host) {
+        if (!is_ascii_lower_alpha(c) && !is_ascii_digit(c) && c != '.' && c != '-')
+            return reject("not a host"sv);
+    }
+
+    auto page_url = url();
+    if (!page_url.scheme().is_one_of("http"sv, "https"sv) || !page_url.host().has_value())
+        return reject("the page is not on the web"sv);
+    auto page_host = page_url.serialized_host().to_ascii_lowercase_string();
+    if (host.starts_with('.') || host.ends_with('.') || host.contains(".."sv))
+        return reject("not a host"sv);
+    // NB: A parent domain must have a dot, so that no filter is for a whole top-level domain (`com##div`), and an
+    //     address has none (`0.1##div` on 127.0.0.1).
+    auto is_parent_domain = page_url.host()->is_domain() && host.contains('.') && page_host.ends_with_bytes(MUST(String::formatted(".{}", host)));
+    if (page_host != host && !is_parent_domain)
+        return reject("not the page's host"sv);
+
+    auto line = MUST(String::formatted("{}##{}", host, selector));
+    auto& settings = Application::settings();
+    auto filters = settings.custom_content_blocker_filters();
+    for (auto existing : filters.bytes_as_string_view().lines()) {
+        if (existing.trim_whitespace() == line.bytes_as_string_view())
+            return;
+    }
+
+    StringBuilder builder;
+    builder.append(filters);
+    if (!filters.is_empty() && !filters.ends_with_bytes("\n"sv))
+        builder.append('\n');
+    builder.append(line);
+    builder.append('\n');
+    dbgln("Adding the cosmetic filter '{}' to the custom filters", line);
+    settings.set_custom_content_blocker_filters(builder.to_string_without_validation());
 }
 
 void View::did_receive_user_script_message(String const& marker, String const& payload)
@@ -920,6 +1009,11 @@ void View::did_receive_user_script_message(String const& marker, String const& p
         return;
     auto command = MUST(String::from_utf8(payload_view.substring_view(0, *separator)));
     auto argument = MUST(String::from_utf8(payload_view.substring_view(*separator + 1)));
+
+    if (command == "add-cosmetic-filter"sv) {
+        add_cosmetic_filter_from_user_script(argument);
+        return;
+    }
 
     if (auto* ui = ConnectionFromUI::the())
         ui->async_view_user_script_command(view_id(), move(command), move(argument));
