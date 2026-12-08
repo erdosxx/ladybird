@@ -837,6 +837,12 @@ void hub_view_paste(View* view, Arguments::ViewPaste& arguments)
     view->paste_from_clipboard(paste_mode);
 }
 
+// "Block Element…": The element picker is a user script, which remembers the element the menu was opened on.
+void hub_view_pick_context_menu_element(View* view)
+{
+    view->send_user_script_command("pick-element"sv);
+}
+
 void hub_view_dump_gc_graph(View* view)
 {
     auto gc_graph_path = view->dump_gc_graph();

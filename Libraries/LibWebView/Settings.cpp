@@ -485,6 +485,11 @@ bool Settings::remove_content_blocker_list(StringView identifier)
     return !change({ .tag = Tag::RemoveContentBlockerList, .remove_content_blocker_list = { .identifier = ffi_bytes(identifier) } }).refused;
 }
 
+void Settings::set_custom_content_blocker_filters(String const& filters)
+{
+    change({ .tag = Tag::CustomContentBlockerFilters, .custom_content_blocker_filters = { .filters = ffi_bytes(filters) } });
+}
+
 void Settings::set_dns_settings_of_command_line(DNSSettings const& settings)
 {
     auto server = settings.visit(

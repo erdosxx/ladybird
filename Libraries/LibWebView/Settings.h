@@ -335,6 +335,7 @@ public:
     String add_local_content_blocker_list(String const& name);
     bool remove_content_blocker_list(StringView identifier);
     String const& custom_content_blocker_filters() const { return m_custom_content_blocker_filters; }
+    void set_custom_content_blocker_filters(String const&);
 
     DNSSettings const& dns_settings() const { return m_dns_settings; }
     void set_dns_settings_of_command_line(DNSSettings const&);
