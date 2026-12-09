@@ -48,6 +48,7 @@
 #    include <LibWebView/NotificationBackendMacOS.h>
 #    include <mach/mach.h>
 #elif defined(AK_OS_LINUX) || defined(AK_OS_FREEBSD)
+#    include <LibWebView/MediaSessionPlatformBackendMPRIS.h>
 #    include <LibWebView/NotificationBackendFreedesktop.h>
 #endif
 #include <LibWebView/NoOpNotificationBackend.h>
@@ -2124,8 +2125,12 @@ static BrowserWindow* window_for_view(RemoteView const& view)
 
 OwnPtr<WebView::MediaSessionPlatformBackend> Application::create_media_session_platform_backend()
 {
-#if defined(AK_OS_MACOS)
+#if defined(AK_OS_MACOS) || defined(AK_OS_LINUX) || defined(AK_OS_FREEBSD)
+#    if defined(AK_OS_MACOS)
     auto backend = make<WebView::MediaSessionPlatformBackendMacOS>();
+#    else
+    auto backend = make<WebView::MediaSessionPlatformBackendMPRIS>();
+#    endif
     backend->on_action = [](Web::Bindings::MediaSessionAction action, Optional<double> seek_offset, Optional<double> seek_time, Optional<bool> fast_seek) {
         if (auto* hub = HubConnection::the_if_connected())
             hub->async_media_session_action(action, seek_offset, seek_time, fast_seek);
