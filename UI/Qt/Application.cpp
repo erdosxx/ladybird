@@ -56,6 +56,7 @@
 #    include <LibWebView/NotificationBackendMacOS.h>
 #    include <mach/mach.h>
 #elif defined(AK_OS_LINUX) || defined(AK_OS_FREEBSD)
+#    include <LibWebView/MediaSessionPlatformBackendMPRIS.h>
 #    include <LibWebView/NotificationBackendFreedesktop.h>
 #endif
 #include <LibWebView/NoOpNotificationBackend.h>
@@ -2521,6 +2522,8 @@ OwnPtr<WebView::MediaSessionPlatformBackend> Application::create_media_session_p
         return {};
     }
     backend = windows_backend.release_value();
+#elif defined(AK_OS_LINUX) || defined(AK_OS_FREEBSD)
+    backend = make<WebView::MediaSessionPlatformBackendMPRIS>();
 #endif
     if (!backend)
         return {};
