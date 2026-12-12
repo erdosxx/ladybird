@@ -34,7 +34,7 @@ static constexpr u32 SESSIONS_SCHEMA_LOCAL_FILE_CONTENT_AGAIN_VERSION = 13u;
 static constexpr u32 SESSIONS_SCHEMA_LOCAL_FILE_CONTENT_FROM_ORIGIN_VERSION = 14u;
 
 // After this many unclean exits in a row, launch restore stops, so a session that crashes the browser doesn't restore
-// into the same crash every time.
+// into the same crash every time. A run that called mark_run_settled() doesn't count towards them.
 static constexpr u32 UNCLEAN_EXITS_THAT_STOP_LAUNCH_RESTORE = 2;
 static constexpr u32 MAX_CLOSED_TABS = 25;
 static constexpr u32 MAX_CLOSED_WINDOWS = 5;
@@ -2385,6 +2385,7 @@ void SessionStore::application_quit_aborted()
 void SessionStore::mark_clean_exit(AfterExit after_exit)
 {
     m_consecutive_unclean_exits = 0;
+    m_exit_recorded = true;
     if (!m_persisted_storage.has_value())
         return;
     if (after_exit == AfterExit::KeepPinnedTabs) {
@@ -2398,6 +2399,16 @@ void SessionStore::mark_clean_exit(AfterExit after_exit)
     }
     if (auto result = m_persisted_storage->write_lifecycle(true, 0, after_exit == AfterExit::Restart); result.is_error())
         dbgln("Unable to record a clean exit in the session store: {}", result.error());
+}
+
+// A run that has stayed up for a while is no part of a crash loop, so an unclean exit after it (the computer losing
+// power, say) counts as the first in a row. The run still counts as unclean until mark_clean_exit().
+void SessionStore::mark_run_settled()
+{
+    if (m_exit_recorded || !m_persisted_storage.has_value())
+        return;
+    if (auto result = m_persisted_storage->write_lifecycle(false, 0); result.is_error())
+        dbgln("Unable to record that this run settled in the session store: {}", result.error());
 }
 
 // A close that failed to write leaves what it closed among the open windows and tabs, where a pinned tab would be kept,
