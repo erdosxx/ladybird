@@ -757,8 +757,38 @@ void LocationEdit::changeEvent(QEvent* event)
     }
 }
 
+// Like Vimium C's Vomnibar (and Ctrl+N/Ctrl+P elsewhere), Ctrl+J and Ctrl+K step through the suggestions as the Down
+// and Up arrows do, so the hands stay on the home row.
+enum class SuggestionStepKey {
+    None,
+    Next,
+    Previous,
+};
+
+static SuggestionStepKey suggestion_step_key(QKeyEvent const& event)
+{
+    auto modifiers = event.modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier | Qt::ShiftModifier);
+    if (modifiers != Qt::ControlModifier)
+        return SuggestionStepKey::None;
+    if (event.key() == Qt::Key_J)
+        return SuggestionStepKey::Next;
+    if (event.key() == Qt::Key_K)
+        return SuggestionStepKey::Previous;
+    return SuggestionStepKey::None;
+}
+
 bool LocationEdit::event(QEvent* event)
 {
+    // Ctrl+J is also the window's Downloads shortcut, and Ctrl+J/Ctrl+K zoom pages through the Vimium-C key layer.
+    // While the location bar is being edited and there are suggestions to step through, the keys belong to it.
+    if (event->type() == QEvent::ShortcutOverride) {
+        auto& key_event = static_cast<QKeyEvent&>(*event);
+        if (suggestion_step_key(key_event) != SuggestionStepKey::None && m_omnibox.is_editing() && !m_omnibox.suggestions().is_empty()) {
+            event->accept();
+            return true;
+        }
+    }
+
     if (event->type() == QEvent::Enter)
         set_field_hovered(true);
     else if (event->type() == QEvent::Leave)
@@ -1076,12 +1106,13 @@ void LocationEdit::keyPressEvent(QKeyEvent* event)
         return;
     }
 
-    if (event->key() == Qt::Key_Down) {
+    auto step_key = suggestion_step_key(*event);
+    if (event->key() == Qt::Key_Down || step_key == SuggestionStepKey::Next) {
         if (m_omnibox.select_next_suggestion())
             return;
     }
 
-    if (event->key() == Qt::Key_Up) {
+    if (event->key() == Qt::Key_Up || step_key == SuggestionStepKey::Previous) {
         if (m_omnibox.select_previous_suggestion())
             return;
     }
