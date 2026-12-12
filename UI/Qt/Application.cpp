@@ -14,6 +14,7 @@
 #include <LibCore/Process.h>
 #include <LibCore/Socket.h>
 #include <LibCore/System.h>
+#include <LibCore/Timer.h>
 #include <LibDatabase/Database.h>
 #include <LibHTTP/HeaderList.h>
 #include <LibIPC/Encoder.h>
@@ -312,6 +313,9 @@ private:
 #endif
 
 static constexpr int new_window_cascade_offset = 32;
+
+// A run that is still up this long after launch is no part of a crash loop.
+static constexpr int RUN_SETTLES_AFTER_MILLISECONDS = 30'000;
 
 #if defined(AK_OS_MACOS)
 static bool has_visible_browser_window()
@@ -1457,6 +1461,18 @@ void Application::create_session_store(ByteString const& data_directory, bool pe
     m_session_store->on_closed_units_changed = [this] {
         on_recently_closed_entries_changed();
     };
+
+    // With "Restore previous windows and tabs" on, an unexpected quit (a crash, or the computer losing power) brings
+    // every window back too, with no "quit unexpectedly" card. Only a run that dies before it settles counts towards
+    // the unclean exits in a row that stop launch restore, so a session that crashes the browser as it is restored
+    // still can't restore into the same crash every time. Without the setting, every unclean exit counts, as before.
+    if (m_session_store->is_persistent()) {
+        m_run_settled_timer = Core::Timer::create_single_shot(AK::Duration::from_milliseconds(RUN_SETTLES_AFTER_MILLISECONDS), [this] {
+            if (m_session_store && Application::settings().restore_previous_session())
+                m_session_store->mark_run_settled();
+        });
+        m_run_settled_timer->start();
+    }
 
 #if !defined(AK_OS_WINDOWS) && defined(LADYBIRD_HUB_IN_OWN_PROCESS)
     // A run stopped by SIGINT or SIGTERM ends like a quit, rather than like a crash: It saves the session, leaves its

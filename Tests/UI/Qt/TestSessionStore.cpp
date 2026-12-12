@@ -2067,6 +2067,75 @@ TEST_CASE(a_clean_exit_resumes_launch_restore)
     EXPECT_EQ(plan[0].window_id, window);
 }
 
+TEST_CASE(unclean_exits_after_a_settled_run_keep_restoring_everything)
+{
+    auto database = create_session_database();
+    SessionWindowId window = 0;
+    {
+        auto store = TRY_OR_FAIL(SessionStore::create(*database, SessionLaunchPolicy::Everything));
+        window = TRY_OR_FAIL(store->window_opened());
+        (void)open_tab(*store, window, "https://a.example/"sv);
+        store->flush_dirty_state();
+        store->mark_run_settled();
+        // The computer loses power.
+    }
+
+    // Losing power after every run, however many times in a row, brings the window back whole each time, and leaves
+    // nothing for a "quit unexpectedly" card to offer.
+    for (int run = 0; run < 4; ++run) {
+        auto store = TRY_OR_FAIL(SessionStore::create(*database, SessionLaunchPolicy::Everything));
+        EXPECT_EQ(store->consecutive_unclean_exits(), 1u);
+        auto plan = store->take_launch_plan();
+        EXPECT_EQ(plan.size(), 1uz);
+        EXPECT_EQ(plan[0].window_id, window);
+        EXPECT_EQ(plan[0].tabs.size(), 1uz);
+        EXPECT(!store->has_closed_units());
+        store->mark_run_settled();
+    }
+}
+
+TEST_CASE(runs_that_crash_before_settling_still_stop_launch_restore)
+{
+    auto database = create_session_database();
+    {
+        auto store = TRY_OR_FAIL(SessionStore::create(*database, SessionLaunchPolicy::Everything));
+        auto window = TRY_OR_FAIL(store->window_opened());
+        (void)open_tab(*store, window, "https://a.example/"sv);
+        store->flush_dirty_state();
+        store->mark_run_settled();
+        // A crash after settling counts as the first in a row.
+    }
+    {
+        auto store = TRY_OR_FAIL(SessionStore::create(*database, SessionLaunchPolicy::Everything));
+        EXPECT_EQ(store->take_launch_plan().size(), 1uz);
+        // A crash before settling.
+    }
+
+    auto store = TRY_OR_FAIL(SessionStore::create(*database, SessionLaunchPolicy::Everything));
+    EXPECT_EQ(store->consecutive_unclean_exits(), 2u);
+    EXPECT(store->take_launch_plan().is_empty());
+    auto units = store->recently_closed_units(10);
+    EXPECT_EQ(units.size(), 1uz);
+    EXPECT(units[0].from_startup_recovery);
+}
+
+TEST_CASE(settling_after_a_clean_exit_is_recorded_does_not_undo_it)
+{
+    auto database = create_session_database();
+    {
+        auto store = TRY_OR_FAIL(SessionStore::create(*database, SessionLaunchPolicy::Everything));
+        auto window = TRY_OR_FAIL(store->window_opened());
+        (void)open_tab(*store, window, "https://a.example/"sv);
+        quit_cleanly(*store, { window }, SessionStore::AfterExit::Restart);
+        store->mark_run_settled();
+    }
+
+    auto store = TRY_OR_FAIL(SessionStore::create(*database, SessionLaunchPolicy::PinnedOnly));
+    EXPECT_EQ(store->consecutive_unclean_exits(), 0u);
+    EXPECT(store->follows_restart());
+    EXPECT_EQ(store->take_launch_plan().size(), 1uz);
+}
+
 TEST_CASE(everything_moves_pinned_tabs_ahead_of_unpinned_ones)
 {
     auto database = create_session_database();

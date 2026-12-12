@@ -197,6 +197,9 @@ public:
     };
     // Records that this run is ending normally. Only a normal teardown calls it, so a crash never records one.
     void mark_clean_exit(AfterExit = AfterExit::KeepEverything);
+    // Records that this run has been up long enough not to be crashing at launch: An unclean exit from here on counts as
+    // the first in a row, so it doesn't stop launch restore. consecutive_unclean_exits() stays as it was at launch.
+    void mark_run_settled();
 
     bool is_persistent() const { return m_persisted_storage.has_value(); }
 
@@ -591,6 +594,7 @@ private:
     HashMap<SessionWindowId, UnixDateTime> m_units_being_reopened;
     Vector<WindowMetadataWrite> m_retired_window_metadata;
     bool m_quitting { false };
+    bool m_exit_recorded { false };
     u32 m_consecutive_unclean_exits { 0 };
     bool m_follows_restart { false };
     Vector<RestoredSessionWindow> m_launch_plan;
